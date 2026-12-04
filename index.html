@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Uren">
+<meta name="theme-color" content="#5b161c">
+<title>Urenstaat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: nuchter, snel, monteur-in-de-bus — in Sloetjes-bordeaux en goud
+   IDEA: een prikklokkaart — elke dag een strook, uren groot in de kantlijn
+   PICTURE: de week zelf, dagstroken met tijdbalken
+   COLOUR/TYPE: wit + bijna-zwart, veiligheidsoranje accent, glasblauw support; Archivo met tabelcijfers
+   LAYOUT: één kolom, kop met weektotaal, dagen, zwevende + knop, onderblad voor invoer */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141010);--card:light-dark(#f5f2f0,#211b1b);--line:light-dark(#e6dfdc,#3a3030);--ink:light-dark(#1d1416,#f1ecea);--mute:light-dark(#6a5f60,#a89c99);--acc:light-dark(#6b1d24,#c9a46a);--onacc:light-dark(#fff,#1d1416);--acc2:light-dark(#a8834d,#d9b98a);--gold:#c9a46a;--hd:#5b161c;--pale:light-dark(#f7f0e4,#2a2320)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--hd);color:#fff;padding:calc(env(safe-area-inset-top) + 14px) max(5vw,16px) 18px}
+.wk{display:flex;align-items:center;gap:8px}
+.wk button{width:44px;height:44px;border-radius:12px;background:#ffffff14;color:#fff;font-size:22px}
+.wk .mid{flex:1;text-align:center}
+.wk h1{margin:0;font-size:32px;line-height:1.05;font-weight:800}
+.wk small{display:block;color:#e2cfae;font-size:14px}
+.brand{display:flex;align-items:center;gap:10px;color:var(--gold);font-size:13px;font-weight:600;letter-spacing:.2px;margin-bottom:10px}.brand::before,.brand::after{content:"";flex:1;height:1.5px;background:var(--gold);opacity:.7}
+.tot{display:flex;justify-content:space-between;align-items:end;margin-top:16px;gap:12px}
+.tot b{font-size:52px;line-height:1;font-weight:800;letter-spacing:-1px}
+.tot b span{color:var(--gold)}
+.tot .who{color:#e2cfae;font-size:14px;text-align:right}
+.tot .who button{color:#fff;text-decoration:underline;text-underline-offset:3px;padding:6px 0;font-size:14px}
+.bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:14px;height:46px;align-items:end}
+.bars i{display:block;background:#ffffff26;border-radius:4px 4px 0 0;position:relative;min-height:3px}
+.bars i.on{background:var(--gold)}
+.bars i::after{content:attr(data-d);position:absolute;top:100%;left:0;right:0;text-align:center;font-size:11px;font-style:normal;color:#e2cfae;padding-top:3px}
+</style>
+<header class="top">
+  <div class="brand">Alfred Sloetjes montagebedrijf</div>
+  <div class="wk">
+    <button id="prev" aria-label="Vorige week">‹</button>
+    <div class="mid"><h1 id="wkT">Week</h1><small id="wkR"></small></div>
+    <button id="next" aria-label="Volgende week">›</button>
+  </div>
+  <div class="tot">
+    <b id="wkTot">0<span>:</span>00</b>
+    <div class="who"><div id="who"></div><button id="setBtn">Instellingen</button></div>
+  </div>
+  <div class="bars" id="bars"></div>
+</header>
+
+<style>
+main{padding:22px max(5vw,16px) calc(120px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
+.day{margin-bottom:22px}
+.dh{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid var(--ink);padding-bottom:4px;margin-bottom:8px}
+.dh h2{margin:0;font-size:17px;font-weight:600;text-transform:capitalize}
+.dh h2 em{font-style:normal;color:var(--mute);font-weight:400;margin-left:6px}
+.dh .h{font-weight:800;font-size:17px;white-space:nowrap}
+.dh.today h2::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--gold);margin-right:7px;vertical-align:2px}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;padding:12px;border-radius:14px;background:var(--card);margin-bottom:6px;min-height:56px}
+.row .t{font-weight:600;font-size:15px;line-height:1.2;white-space:nowrap}
+.row .t span{display:block;color:var(--mute);font-weight:400}
+.row .k{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .o{color:var(--mute);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .u{font-weight:800;white-space:nowrap}
+.row .u small{display:block;font-weight:400;color:var(--mute);font-size:13px;text-align:right}
+.add{width:100%;padding:12px;border:1.5px dashed var(--line);border-radius:14px;color:var(--mute);min-height:48px;text-align:left}
+.empty{color:var(--mute);font-size:14px;padding:4px 0 2px}
+.foot{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}
+.btn{min-height:48px;padding:0 18px;border-radius:14px;background:var(--card);font-weight:600}
+.btn.p{background:var(--acc);color:var(--onacc);flex:1}
+.sent{width:100%;font-size:14px;color:var(--mute)}
+.fab{position:fixed;right:max(5vw,16px);bottom:calc(20px + env(safe-area-inset-bottom));width:64px;height:64px;border-radius:50%;background:var(--acc);color:var(--onacc);font-size:34px;line-height:1;box-shadow:0 8px 24px #5b161c55}
+.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);opacity:0;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;display:flex;gap:14px;align-items:center;transition:.2s;pointer-events:none;max-width:92vw}
+.toast.show{opacity:1;transform:translateX(-50%);pointer-events:auto}
+.toast button{color:var(--gold);font-weight:700}
+</style>
+<main id="list"></main>
+<button class="fab" id="fab" aria-label="Klus toevoegen">+</button>
+<div class="toast" id="toast"><span id="toastT"></span><button id="toastU" hidden>Ongedaan</button></div>
+
+<style>
+.scrim{position:fixed;inset:0;background:#0008;opacity:0;pointer-events:none;transition:.2s}
+.scrim.show{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:92vh;overflow:auto;background:var(--bg);border-radius:22px 22px 0 0;padding:10px max(5vw,16px) calc(20px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .25s;max-width:720px;margin:0 auto}
+.sheet.show{transform:none}
+.grip{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
+.sheet h3{margin:0 0 14px;font-size:22px;font-weight:800}
+label{display:block;font-size:14px;font-weight:600;color:var(--mute);margin:12px 0 5px}
+.in{width:100%;height:50px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;font-size:17px;background:var(--bg);-webkit-appearance:none;appearance:none}
+.in:focus{border-color:var(--acc2);outline:0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chips button{min-height:44px;padding:0 14px;border-radius:22px;background:var(--card);font-weight:600}
+.chips button.on{background:var(--acc);color:var(--onacc)}
+.chips button.new{background:none;border:1.5px dashed var(--line);color:var(--mute)}
+.chips button .x{margin-left:8px;opacity:.6}
+.chips .in{width:170px;height:44px}
+.sug{display:flex;gap:8px;overflow-x:auto;padding:8px 0 2px;scrollbar-width:none}
+.sug button{flex:none;min-height:36px;padding:0 12px;border-radius:18px;border:1.5px solid var(--line);font-size:14px;white-space:nowrap}
+.calc{margin-top:16px;padding:14px;border-radius:14px;background:var(--card);display:flex;justify-content:space-between;align-items:center;font-weight:600}
+.calc b{font-size:28px;font-weight:800}
+.acts{display:flex;gap:10px;margin-top:16px}
+.del{color:#d33;font-weight:600;min-height:48px;padding:0 6px}
+.err{color:#d33;font-size:14px;min-height:20px;margin-top:6px}
+</style>
+<div class="scrim" id="scrim"></div>
+<form class="sheet" id="sheet" autocomplete="off">
+  <div class="grip"></div>
+  <h3 id="shT">Klus toevoegen</h3>
+  <label for="fD">Datum</label>
+  <input class="in" type="date" id="fD" required>
+  <label for="fK">Klant / project</label>
+  <input class="in" id="fK" placeholder="bijv. Hoksbergen Zuidlaren" enterkeyhint="next">
+  <div class="sug" id="sK"></div>
+  <label>Machine</label>
+  <div class="chips" id="cM"></div>
+  <label>Accessoires</label>
+  <div class="chips" id="cA"></div>
+  <label for="fO">Opmerking (optioneel)</label>
+  <input class="in" id="fO" placeholder="bijv. extra rit, wachttijd" enterkeyhint="done">
+  <div class="two">
+    <div><label for="fB">Begin</label><input class="in" type="time" id="fB" required></div>
+    <div><label for="fE">Eind</label><input class="in" type="time" id="fE" required></div>
+  </div>
+  <label>Pauze</label>
+  <div class="chips" id="pz"></div>
+  <div class="calc"><span>Gewerkte uren</span><b id="cU">0:00</b></div>
+  <div class="err" id="err"></div>
+  <div class="acts">
+    <button type="button" class="del" id="fDel" hidden>Verwijderen</button>
+    <button type="button" class="btn" id="fX">Annuleer</button>
+    <button type="submit" class="btn p">Opslaan</button>
+  </div>
+</form>
+
+<div class="sheet" id="shr">
+  <div class="grip"></div>
+  <h3>Urenstaat delen</h3>
+  <p id="shrN" class="empty"></p>
+  <pre id="shrT" style="white-space:pre-wrap;background:var(--card);border-radius:14px;padding:14px;font:14px/1.5 Archivo,system-ui,sans-serif;max-height:45vh;overflow:auto"></pre>
+  <div class="acts"><button type="button" class="btn" id="shrX">Sluiten</button><button type="button" class="btn p" id="shrC">Kopieer tekst</button></div>
+  <p class="empty">Na kopiëren: open WhatsApp of mail en kies Plakken.</p>
+</div>
+<form class="sheet" id="set" autocomplete="off">
+  <div class="grip"></div>
+  <h3>Instellingen</h3>
+  <label for="sN">Jouw naam (komt op de urenstaat)</label>
+  <input class="in" id="sN">
+  <label for="sP">Standaard pauze (minuten)</label>
+  <input class="in" type="number" inputmode="numeric" min="0" max="240" id="sP">
+  <label>Machines (tik op × om te verwijderen)</label>
+  <div class="chips" id="mM"></div>
+  <label>Accessoires</label>
+  <div class="chips" id="mA"></div>
+  <label>Back-up</label>
+  <div class="chips"><button type="button" id="bk">Back-up maken</button><button type="button" id="rs">Back-up terugzetten</button></div>
+  <input type="file" id="rsF" accept=".json,application/json" hidden>
+  <div class="acts"><button type="button" class="btn" id="sX">Sluiten</button><button type="submit" class="btn p">Opslaan</button></div>
+</form>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js" defer></script>
+<script>
+{
+const KEY='urenstaat-v1';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const monday=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());return addD(x,-((x.getDay()+6)%7))};
+const isoWeek=d=>{const t=new Date(d.getFullYear(),d.getMonth(),d.getDate()+3-((d.getDay()+6)%7));const y1=new Date(t.getFullYear(),0,4);return{w:1+Math.round(((t-y1)/864e5-3+((y1.getDay()+6)%7))/7),y:t.getFullYear()}};
+const toMin=t=>{if(!t)return null;const[h,m]=t.split(':').map(Number);return h*60+m};
+const hm=m=>{m=Math.max(0,Math.round(m));return Math.floor(m/60)+':'+pad(m%60)};
+const DAYS=['maandag','dinsdag','woensdag','donderdag','vrijdag','zaterdag','zondag'];
+const MON=['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'];
+const worked=e=>{const b=toMin(e.b),x=toMin(e.e);if(b==null||x==null)return 0;let d=x-b;if(d<0)d+=1440;return Math.max(0,d-(+e.p||0))};
+
+let S;
+const seed=()=>({name:'Calvin Woorde',pause:0,machines:['Hoeflon C6e','Hoeflon C30eL'],acc:['Glaszuiger','Grote glaszuiger'],sent:{},items:[]});
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!Array.isArray(S.items))S=seed();
+S.machines=S.machines||['Hoeflon C6e','Hoeflon C30eL'];S.acc=S.acc||['Glaszuiger','Grote glaszuiger'];S.sent=S.sent||{};
+const desc=e=>[e.m,...(e.a||[])].filter(Boolean).join(' + ')+(e.o?((e.m||(e.a||[]).length)?' · ':'')+e.o:'');
+const wkKey=d=>{const{w,y}=isoWeek(d);return y+'-W'+w};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Opslaan in deze browser lukt niet')}};
+
+let wk=monday(new Date());
+let editId=null,pause=0,undo=null,curM='',curA=[];
+
+function render(){
+  const days=[...Array(7)].map((_,i)=>addD(wk,i));
+  const {w,y}=isoWeek(wk);
+  $('wkT').textContent='Week '+w;
+  const end=days[6];
+  $('wkR').textContent=wk.getDate()+' '+MON[wk.getMonth()]+' – '+end.getDate()+' '+MON[end.getMonth()]+' '+y;
+  $('who').textContent=S.name||'';
+  const today=ymd(new Date());
+  let tot=0;const per=[];
+  const html=days.map((d,i)=>{
+    const k=ymd(d);
+    const its=S.items.filter(e=>e.d===k).sort((a,b)=>a.b.localeCompare(b.b));
+    const sum=its.reduce((a,e)=>a+worked(e),0);tot+=sum;per.push(sum);
+    if(i>4&&!its.length)return '';
+    return `<section class="day"><div class="dh${k===today?' today':''}"><h2>${DAYS[i]}<em>${d.getDate()} ${MON[d.getMonth()]}</em></h2><span class="h">${sum?hm(sum):''}</span></div>`+
+      (its.length?its.map(e=>`<button class="row" data-id="${esc(e.id)}"><span class="t">${esc(e.b)}<span>${esc(e.e)}</span></span><span><div class="k">${esc(e.k)||'—'}</div>${desc(e)?`<div class="o">${esc(desc(e))}</div>`:''}</span><span class="u">${hm(worked(e))}${+e.p?`<small>−${+e.p}m</small>`:''}</span></button>`).join(''):'')+
+      `<button class="add" data-add="${k}">+ klus op ${DAYS[i]}</button></section>`;
+  }).join('');
+  const weekend=days.slice(5).map(ymd);
+  const st=S.sent[wkKey(wk)];
+  $('list').innerHTML=html+`<div class="foot">${st?`<div class="sent">✓ Verstuurd op ${new Date(st).getDate()} ${MON[new Date(st).getMonth()]} om ${pad(new Date(st).getHours())}:${pad(new Date(st).getMinutes())} — nog wijzigen en opnieuw delen kan altijd</div>`:''}<button class="btn p" id="xl">Excel</button><button class="btn p" id="txt">Delen als tekst</button>${S.items.some(e=>weekend.includes(e.d))?'':'<button class="btn" id="wkd">+ weekend</button>'}</div>`;
+  const tH=hm(tot).split(':');
+  $('wkTot').innerHTML=esc(tH[0])+'<span>:</span>'+esc(tH[1]);
+  const mx=Math.max(600,...per);
+  $('bars').innerHTML=per.map((m,i)=>`<i class="${m?'on':''}" style="height:${Math.max(4,m/mx*100)}%" data-d="${DAYS[i].slice(0,2)}"></i>`).join('');
+}
+
+function sugg(field,box,input){
+  const seen=new Map();
+  [...S.items].reverse().forEach(e=>{const v=(e[field]||'').trim();if(v&&!seen.has(v.toLowerCase()))seen.set(v.toLowerCase(),v)});
+  const q=input.value.trim().toLowerCase();
+  const list=[...seen.values()].filter(v=>!q||v.toLowerCase().includes(q)&&v.toLowerCase()!==q).slice(0,8);
+  box.innerHTML=list.map(v=>`<button type="button">${esc(v)}</button>`).join('');
+  box.onclick=ev=>{const b=ev.target.closest('button');if(!b)return;input.value=b.textContent;box.innerHTML='';
+    if(field==='k'&&!curM){const last=[...S.items].reverse().find(e=>e.k===input.value&&e.m);if(last){curM=last.m;curA=[...(last.a||[])];pick()}}};
+}
+function chips(){
+  const opts=[0,15,30,45,60];if(!opts.includes(pause))opts.push(pause);
+  $('pz').innerHTML=opts.sort((a,b)=>a-b).map(m=>`<button type="button" data-m="${m}" class="${m===pause?'on':''}">${m?m+' min':'Geen'}</button>`).join('')+`<button type="button" data-m="x">Anders…</button>`;
+}
+function addList(box,list,onAdd){
+  const inp=document.createElement('input');inp.className='in';inp.placeholder='naam…';inp.enterKeyHint='done';
+  box.querySelector('.new').replaceWith(inp);inp.focus();
+  const done=()=>{const v=inp.value.trim();if(v&&!list.some(x=>x.toLowerCase()===v.toLowerCase())){list.push(v);save()}onAdd(v&&list.find(x=>x.toLowerCase()===v.toLowerCase()))};
+  inp.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();inp.blur()}};inp.onblur=done;
+}
+function pick(){
+  $('cM').innerHTML=['',...S.machines].map(m=>`<button type="button" data-v="${esc(m)}" class="${m===curM?'on':''}">${m?esc(m):'Geen'}</button>`).join('')+'<button type="button" class="new">+ Nieuwe machine</button>';
+  $('cA').innerHTML=S.acc.map(a=>`<button type="button" data-v="${esc(a)}" class="${curA.includes(a)?'on':''}">${esc(a)}</button>`).join('')+'<button type="button" class="new">+ Nieuw accessoire</button>';
+}
+$('cM').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;
+  if(b.classList.contains('new'))return addList($('cM'),S.machines,v=>{if(v)curM=v;pick()});
+  curM=b.dataset.v;pick()};
+$('cA').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;
+  if(b.classList.contains('new'))return addList($('cA'),S.acc,v=>{if(v&&!curA.includes(v))curA.push(v);pick()});
+  const v=b.dataset.v;curA=curA.includes(v)?curA.filter(x=>x!==v):[...curA,v];pick()};
+function manage(){
+  $('mM').innerHTML=S.machines.map((m,i)=>`<button type="button" data-i="${i}">${esc(m)}<span class="x">×</span></button>`).join('')+'<button type="button" class="new">+ Nieuw</button>';
+  $('mA').innerHTML=S.acc.map((m,i)=>`<button type="button" data-i="${i}">${esc(m)}<span class="x">×</span></button>`).join('')+'<button type="button" class="new">+ Nieuw</button>';
+}
+[['mM','machines'],['mA','acc']].forEach(([id,key])=>$(id).onclick=ev=>{const b=ev.target.closest('button');if(!b)return;
+  if(b.classList.contains('new'))return addList($(id),S[key],manage);
+  const [gone]=S[key].splice(+b.dataset.i,1);save();manage();toast(gone+' verwijderd',()=>{S[key].push(gone);save();manage()})});
+function calc(){const m=worked({b:$('fB').value,e:$('fE').value,p:pause});$('cU').textContent=hm(m)}
+function open(id,date){
+  editId=id;const e=S.items.find(x=>x.id===id);
+  $('shT').textContent=e?'Klus bewerken':'Klus toevoegen';
+  $('fDel').hidden=!e;$('err').textContent='';
+  if(e){$('fD').value=e.d;$('fK').value=e.k;$('fO').value=e.m===undefined?(e.o||''):e.o;curM=e.m||'';curA=[...(e.a||[])];$('fB').value=e.b;$('fE').value=e.e;pause=+e.p||0}
+  else{
+    const d=date||(wk.getTime()===monday(new Date()).getTime()?ymd(new Date()):ymd(wk));
+    const prev=S.items.filter(x=>x.d===d).sort((a,b)=>a.e.localeCompare(b.e)).pop();
+    $('fD').value=d;$('fK').value='';$('fO').value='';curM='';curA=[];$('fB').value=prev?prev.e:'07:00';$('fE').value='';pause=S.pause||0;
+  }
+  chips();pick();calc();sugg('k',$('sK'),$('fK'));
+  show($('sheet'));
+}
+function show(el){$('scrim').classList.add('show');el.classList.add('show')}
+function hide(){document.querySelectorAll('.sheet').forEach(s=>s.classList.remove('show'));$('scrim').classList.remove('show')}
+let tt;
+function toast(msg,u){$('toastT').textContent=msg;$('toastU').hidden=!u;undo=u||null;$('toast').classList.add('show');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('show'),u?5000:2600)}
+
+$('prev').onclick=()=>{wk=addD(wk,-7);render()};
+$('next').onclick=()=>{wk=addD(wk,7);render()};
+$('fab').onclick=()=>open(null);
+$('scrim').onclick=hide;$('fX').onclick=hide;$('sX').onclick=hide;
+$('list').onclick=ev=>{
+  const r=ev.target.closest('[data-id]');if(r)return open(r.dataset.id);
+  const a=ev.target.closest('[data-add]');if(a)return open(null,a.dataset.add);
+  if(ev.target.id==='xl')return exportXL();
+  if(ev.target.id==='txt')return shareText();
+  if(ev.target.id==='wkd')return open(null,ymd(addD(wk,5)));
+};
+$('fK').addEventListener('input',()=>sugg('k',$('sK'),$('fK')));
+['fB','fE'].forEach(id=>$(id).addEventListener('input',calc));
+$('pz').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;
+  if(b.dataset.m==='x'){const inp=document.createElement('input');inp.className='in';inp.type='number';inp.inputMode='numeric';inp.placeholder='minuten';inp.style.width='120px';inp.value=pause||'';b.replaceWith(inp);inp.focus();inp.oninput=()=>{pause=Math.max(0,+inp.value||0);calc()};inp.onblur=chips;return}
+  pause=+b.dataset.m;chips();calc()};
+$('sheet').onsubmit=ev=>{ev.preventDefault();
+  const e={id:editId||Date.now().toString(36)+Math.random().toString(36).slice(2,6),d:$('fD').value,k:$('fK').value.trim(),m:curM,a:[...curA],o:$('fO').value.trim(),b:$('fB').value,e:$('fE').value,p:pause};
+  if(!e.d||!e.b||!e.e){$('err').textContent='Vul datum, begin en eind in.';return}
+  if(!e.k){$('err').textContent='Vul een klant of project in.';return}
+  const i=S.items.findIndex(x=>x.id===e.id);if(i>=0)S.items[i]=e;else S.items.push(e);
+  save();hide();wk=monday(parse(e.d));render();toast(i>=0?'Bijgewerkt':'Klus opgeslagen · '+hm(worked(e)));
+};
+$('fDel').onclick=()=>{const i=S.items.findIndex(x=>x.id===editId);if(i<0)return;const [gone]=S.items.splice(i,1);save();hide();render();
+  toast('Klus verwijderd',()=>{S.items.push(gone);save();render()})};
+$('toastU').onclick=()=>{if(undo)undo();undo=null;$('toast').classList.remove('show')};
+$('setBtn').onclick=()=>{$('sN').value=S.name||'';$('sP').value=S.pause||0;manage();show($('set'))};
+$('set').onsubmit=ev=>{ev.preventDefault();S.name=$('sN').value.trim();S.pause=Math.max(0,+$('sP').value||0);save();hide();render();toast('Instellingen opgeslagen')};
+
+let dl=null;
+(async()=>{try{if(window.claude&&claude.use)dl=await claude.use('downloads')}catch(e){}})();
+async function deliver(blob,name){
+  if(dl){try{await dl.save({filename:name,data:blob});return true}catch(e){if(e&&e.code==='declined')return false;return false}}
+  try{const f=new File([blob],name,{type:blob.type});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return true}}catch(e){if(e&&e.name==='AbortError')return false}
+  try{const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return true}catch(e){toast('Bestand opslaan lukt hier niet');return false}
+}
+$('bk').onclick=()=>deliver(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}),'urenstaat-backup-'+ymd(new Date())+'.json');
+$('rs').onclick=()=>$('rsF').click();
+$('rsF').onchange=async()=>{const f=$('rsF').files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.items))throw 0;S=d;save();hide();render();toast('Back-up teruggezet: '+d.items.length+' klussen')}catch(e){toast('Dit is geen geldige back-up')}$('rsF').value=''};
+
+function weekText(){
+  const days=[...Array(7)].map((_,i)=>addD(wk,i));const {w,y}=isoWeek(wk);let tot=0;
+  const out=['Urenstaat '+(S.name||'')+' – week '+w+' '+y,''];
+  days.forEach((d,i)=>{const its=S.items.filter(e=>e.d===ymd(d)).sort((a,b)=>a.b.localeCompare(b.b));if(!its.length)return;
+    const sum=its.reduce((a,e)=>a+worked(e),0);tot+=sum;
+    out.push(DAYS[i][0].toUpperCase()+DAYS[i].slice(1)+' '+d.getDate()+' '+MON[d.getMonth()]+' – '+hm(sum)+' uur');
+    its.forEach(e=>out.push('  '+e.b+'–'+e.e+(+e.p?' (pauze '+(+e.p)+'m)':'')+'  '+e.k+(desc(e)?' · '+desc(e):'')+'  = '+hm(worked(e))));
+    out.push('')});
+  out.push('Totaal week '+w+': '+hm(tot)+' uur');return out.join('\n');
+}
+async function shareText(note){
+  const t=weekText();
+  $('shrT').textContent=t;$('shrN').textContent=note||'';
+  try{if(navigator.share&&!dl){await navigator.share({text:t});markSent();return}}catch(e){if(e&&e.name==='AbortError')return}
+  show($('shr'));
+}
+function markSent(){S.sent[wkKey(wk)]=Date.now();save();render()}
+$('shrX').onclick=hide;
+$('shrC').onclick=async()=>{const t=$('shrT').textContent;let ok=false;
+  try{await navigator.clipboard.writeText(t);ok=true}catch(e){
+    try{const r=document.createRange();r.selectNodeContents($('shrT'));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);ok=document.execCommand('copy')}catch(e2){}}
+  if(ok){markSent();toast('Gekopieerd – plak in WhatsApp of mail')}else toast('Houd de tekst ingedrukt en kies Kopieer')};
+async function exportXL(){
+  if(!window.ExcelJS){shareText('Excel lukt hier niet, deel de uren als tekst:');return}
+  const days=[...Array(7)].map((_,i)=>addD(wk,i));const {w,y}=isoWeek(wk);
+  const wb=new ExcelJS.Workbook();const ws=wb.addWorksheet('Week '+w,{pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,paperSize:9}});
+  ws.columns=[{width:12},{width:9},{width:32},{width:34},{width:8},{width:8},{width:8},{width:9}];
+  const dark='FF5B161C',orange='FF5B161C',grey='FFF7F0E4',thin={style:'thin',color:{argb:'FFE6DFDC'}};
+  ws.mergeCells('A1:H1');ws.getCell('A1').value='Urenstaat · Alfred Sloetjes montagebedrijf';ws.getCell('A1').font={size:20,bold:true,color:{argb:dark}};ws.getCell('A1').border={bottom:{style:'medium',color:{argb:'FFC9A46A'}}};
+  ws.mergeCells('A2:H2');ws.getCell('A2').value=(S.name||'')+'  ·  Week '+w+' '+y+'  ·  '+days[0].getDate()+' '+MON[days[0].getMonth()]+' t/m '+days[6].getDate()+' '+MON[days[6].getMonth()];
+  ws.getCell('A2').font={size:11,color:{argb:'FF8A6B3D'}};
+  ws.getRow(1).height=28;
+  const hd=ws.getRow(4);hd.values=['Dag','Datum','Klant / project','Machine / accessoires','Begin','Eind','Pauze','Uren'];hd.height=22;
+  hd.eachCell(c=>{c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:dark}};c.alignment={vertical:'middle',horizontal:c.col>=5?'center':'left'}});
+  let r=5,tot=0;
+  days.forEach((d,i)=>{
+    const k=ymd(d);const its=S.items.filter(e=>e.d===k).sort((a,b)=>a.b.localeCompare(b.b));
+    if(!its.length)return;
+    let sum=0;
+    its.forEach((e,j)=>{const m=worked(e);sum+=m;
+      const row=ws.getRow(r++);row.values=[j?'':DAYS[i][0].toUpperCase()+DAYS[i].slice(1),j?'':d.getDate()+' '+MON[d.getMonth()],e.k,desc(e),e.b,e.e,+e.p?(+e.p)+' min':'',m/1440];
+      row.getCell(8).numFmt='[h]:mm';
+      row.eachCell({includeEmpty:true},c=>{c.border={bottom:thin};c.alignment={vertical:'middle',horizontal:c.col>=5?'center':'left',wrapText:c.col===3||c.col===4}});
+      row.getCell(1).font={bold:true};
+    });
+    const sr=ws.getRow(r++);sr.getCell(7).value='Totaal';sr.getCell(8).value=sum/1440;sr.getCell(8).numFmt='[h]:mm';
+    for(let c=1;c<=8;c++){const cl=sr.getCell(c);cl.fill={type:'pattern',pattern:'solid',fgColor:{argb:grey}};cl.font={bold:true};cl.alignment={horizontal:c>=5?'center':'left'}}
+    tot+=sum;r++;
+  });
+  const tr=ws.getRow(r);ws.mergeCells(r,1,r,7);tr.getCell(1).value='Totaal week '+w;tr.getCell(8).value=tot/1440;tr.getCell(8).numFmt='[h]:mm';tr.height=24;
+  for(let c=1;c<=8;c++){const cl=tr.getCell(c);cl.fill={type:'pattern',pattern:'solid',fgColor:{argb:orange}};cl.font={bold:true,size:13,color:{argb:'FFFFFFFF'}};cl.alignment={vertical:'middle',horizontal:c===8?'center':'left'}}
+  const buf=await wb.xlsx.writeBuffer();
+  const nm=('Urenstaat '+(S.name||'')+' week '+w+' '+y).replace(/\s+/g,' ').trim()+'.xlsx';
+  const ok=await deliver(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),nm);
+  if(ok){markSent();toast('Urenstaat week '+w+' klaar')}
+  else shareText('Excel opslaan lukte niet, deel de uren als tekst:');
+}
+
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hide()});
+render();
+}
+</script>
+</body>
+</html>
